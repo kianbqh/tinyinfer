@@ -2,6 +2,21 @@
 
 I use tinyinfer to follow a small PyTorch model from its graph to the code that executes it. The compiler and hand-written kernels share one native backend, so I can compare generated code with measured kernel substitutions on identical tensors and weights.
 
+![LayerNorm on an RTX 3080. Median CUDA event times are 17.98 microseconds for PyTorch eager, 43.98 for the selected hand-written kernel and 411.16 for generated code. Whiskers cover seven repeats.](docs/showcase/kernel-dispatch.png)
+
+For LayerNorm, dispatch selects the hand-written kernel. For the batch-one MLP it keeps generated code. During CUDA calibration, that MLP took **81.17 µs** with generated code and **207.82 µs** with the hand-written GEMM path. [Calibration and final timings](results/table.md) · [Raw CUDA repeats](results/integrated_cuda.json)
+
+<details>
+<summary>What changes when timing the whole host call?</summary>
+
+The call starts and ends on the CPU, so it also pays for transfers and host overhead. For LayerNorm the median rises to 1,765.12 µs on the selected path. The chart above times device work with inputs already on the GPU.
+
+![End-to-end LayerNorm calls on the same RTX 3080. Median times are 1,411.47 µs for PyTorch eager, 1,765.12 for the selected kernel and 2,263.64 for generated code.](docs/showcase/host-call.png)
+
+</details>
+
+## From graph to executable
+
 ```mermaid
 flowchart LR
     P[PyTorch model] --> F[FX capture and static IR]
